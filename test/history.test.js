@@ -10,6 +10,7 @@ const {
 } = require("../app/history");
 const { CustomGateway } = require("../app/vercel");
 const LocalVision = require("../app/local-vision");
+const { conversation } = require("../app/conversation");
 const { setOption } = require("../app/options");
 
 function tempDir(t) {
@@ -221,4 +222,31 @@ test("persistHistory option accepts only booleans", () => {
   assert.equal(setOption({}, "persistHistory", true).persistHistory, true);
   assert.throws(() => setOption({}, "persistHistory", "yes"));
   assert.throws(() => setOption({}, "persistHistory", 1));
+});
+
+test("conversation recognizes French follow-up cues without catching visual or action requests", () => {
+  const history = [
+    { role: "user", content: "Compare un ferry et un train." },
+    { role: "assistant", content: "Le train est plus rapide." },
+  ];
+  for (const text of [
+    "Est-ce que tu te souviens de nos conversations ?",
+    "De quoi on parlait ?",
+    "Qu'est-ce que j'ai demandé ?",
+    "Peux-tu résumer notre conversation ?",
+  ]) {
+    const result = conversation(text, history, "");
+    assert.ok(Array.isArray(result), text);
+    assert.deepEqual(result.slice(1), [
+      ...history,
+      { role: "user", content: text },
+    ]);
+  }
+  for (const text of [
+    "Qu'est-ce que j'ai demandé ? Ouvre la calculatrice",
+    "Tu te souviens du bouton sur cet écran ?",
+    "De quoi on parlait ? Clique sur Envoyer",
+  ]) {
+    assert.equal(conversation(text, history, ""), undefined, text);
+  }
 });

@@ -3196,6 +3196,9 @@ function connect() {
     preferences: [
       languageInstructions(config.language),
       config.preferences,
+      config.persistHistory !== false &&
+        historyStore &&
+        "Recent conversation history is saved locally on this computer and restored across sessions. Use the prior messages provided in this chat when relevant, and do not claim you cannot remember previous exchanges when they are in your history.",
       windowOnly.active &&
         "Only the selected window is shared. Use single native buttons at their centers, plain text or navigation keys. Use Page Up and Page Down to scroll. No global shortcuts, pointer gestures, app launches, clipboard or recording.",
     ]
