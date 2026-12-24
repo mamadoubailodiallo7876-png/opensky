@@ -636,6 +636,20 @@ const pages = {
           prefs.shareControls,
           attempt((on) => set("shareControls", on)),
         ),
+      toggles(
+        tr("Remember conversation"),
+        tr(
+          "Keep recent conversation history on this computer between sessions.",
+        ),
+        prefs.persistHistory !== false,
+        attempt((on) => set("persistHistory", on)),
+      ),
+      prefs.historyCount > 0 &&
+        opens(
+          tr("Clear conversation history"),
+          tr("{count} saved messages", { count: prefs.historyCount }),
+          quietly(async () => applyPrefs(await sky.invoke("clearHistory"))),
+        ),
       section("updates", tr("Updates"), ""),
       opens(tr("Set up again"), "", () =>
         sky.invoke("openSetup", "welcome").catch(fail),
