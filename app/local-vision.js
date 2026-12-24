@@ -142,7 +142,9 @@ class LocalVision {
     Object.assign(this, callbacks);
     this.shortcuts ??= new LocalCommands();
     this.request = request;
-    this.history = [];
+    this.history = Array.isArray(this.initialHistory)
+      ? this.initialHistory.map(({ role, content }) => ({ role, content }))
+      : [];
     // Opensky's own model speaks the same protocol as Studio.
     this.here = this.provider === "here";
     this.studio = this.here || this.provider === "studio";
@@ -510,11 +512,13 @@ class LocalVision {
     this.answer(text, answer.trim());
   }
   answer(text, answer) {
+    const limit = this.historyLimit || 8;
     this.history = [
       ...this.history,
       { role: "user", content: text },
       { role: "assistant", content: answer },
-    ].slice(-8);
+    ].slice(-limit);
+    this.onHistory?.(this.history);
     this.done(answer || "Done");
   }
   interrupt() {

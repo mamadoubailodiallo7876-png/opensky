@@ -99,6 +99,7 @@ const {
 } = require("./window-only");
 const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
+const { HistoryStore, isClearHistoryCommand } = require("./history");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
@@ -271,6 +272,7 @@ function packagedWhisper() {
 }
 let config = {},
   configPath,
+  historyStore,
   shortcut,
   barReady = false,
   startedAtLogin = false;
@@ -841,6 +843,7 @@ function change(name, value) {
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
   write(next);
+  if (name === "persistHistory" && !value) clearHistory();
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
@@ -854,11 +857,16 @@ function change(name, value) {
       "voice",
       "shareControls",
       "oneWindow",
+      "persistHistory",
     ].includes(name)
   )
     stop();
   refreshSettings();
   return settings();
+}
+function clearHistory() {
+  historyStore?.clear();
+  if (live && Array.isArray(live.history)) live.history = [];
 }
 function settings() {
   if (waylandOnly)
@@ -904,6 +912,8 @@ function settings() {
     screens: manyScreens && !windowOnly.active ? workScreen.options() : [],
     oneWindow: windowOnly.active,
     windowSupported,
+    persistHistory: config.persistHistory !== false,
+    historyCount: historyStore?.count() ?? 0,
     startAtLogin: loginStatus.enabled,
     startAtLoginAvailable: loginStatus.available,
     startAtLoginError: loginStatus.error,
@@ -959,6 +969,11 @@ setupHandler("set", (event, name, value) => {
   return change(name, value);
 });
 handle("account", (login) => account(login === true));
+handle("clearHistory", () => {
+  clearHistory();
+  refreshSettings();
+  return settings();
+});
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -3181,6 +3196,9 @@ function connect() {
     preferences: [
       languageInstructions(config.language),
       config.preferences,
+      config.persistHistory !== false &&
+        historyStore &&
+        "Recent conversation history is saved locally on this computer and restored across sessions. Use the prior messages provided in this chat when relevant, and do not claim you cannot remember previous exchanges when they are in your history.",
       windowOnly.active &&
         "Only the selected window is shared. Use single native buttons at their centers, plain text or navigation keys. Use Page Up and Page Down to scroll. No global shortcuts, pointer gestures, app launches, clipboard or recording.",
     ]
@@ -3189,12 +3207,31 @@ function connect() {
     cancel,
     working: () => busy,
     shortcuts,
+    initialHistory:
+      config.persistHistory !== false && historyStore ? historyStore.get() : [],
+    historyLimit: historyStore?.maxMessages ?? 20,
+    onHistory: (entries) => {
+      if (config.persistHistory !== false && historyStore) {
+        try {
+          historyStore.replace(entries);
+          refreshSettings();
+        } catch (error) {
+          console.warn("Could not save conversation history:", error.message);
+        }
+      }
+    },
     // Only current, final local transcripts reach this hook. Consume Stop
     // before remembering a request, running a workflow or taking a picture.
     workflow: (text) => {
       if (spokenStop(text)) {
         stop();
         return tr("Stopped");
+      }
+      if (isClearHistoryCommand(text)) {
+        clearHistory();
+        refreshSettings();
+        request = undefined;
+        return tr("Conversation history cleared.");
       }
       if (request?.readOnly) return undefined;
       if (learningCommand(text)) {
@@ -3848,6 +3885,12 @@ ipcMain.on("command", (event, input, editor) => {
     }
     return runBrowser(command);
   }
+  if (isClearHistoryCommand(input)) {
+    clearHistory();
+    refreshSettings();
+    request = undefined;
+    return end("note", tr("Conversation history cleared."));
+  }
   rememberRequest(input);
   return run(input, request.number);
 });
@@ -4103,6 +4146,10 @@ else
     if (!waylandOnly) login.repair();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
+    if (!waylandOnly)
+      historyStore = new HistoryStore(
+        path.join(app.getPath("userData"), "conversation-history.json"),
+      );
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {

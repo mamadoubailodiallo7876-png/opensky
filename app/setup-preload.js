@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld("sky", {
         "getKey",
         "startAtLogin",
         "setup",
+        "clearHistory",
       ].includes(name)
     )
       return ipc.invoke(name, ...args);

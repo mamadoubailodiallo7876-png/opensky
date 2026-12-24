@@ -73,7 +73,9 @@ class ChatCompletions {
     this.shortcuts ??= new LocalCommands();
     this.key = key;
     this.request = request;
-    this.history = [];
+    this.history = Array.isArray(this.initialHistory)
+      ? this.initialHistory.map(({ role, content }) => ({ role, content }))
+      : [];
     this.rate = this.constructor.rate;
     this.speech = new Speech(
       () => {
@@ -309,11 +311,13 @@ class ChatCompletions {
     );
   }
   remember(text, answer) {
+    const limit = this.historyLimit || 8;
     this.history = [
       ...this.history,
       { role: "user", content: text || "Previous spoken request" },
       { role: "assistant", content: answer },
-    ].slice(-8);
+    ].slice(-limit);
+    this.onHistory?.(this.history);
   }
   interrupt() {
     // “No, make it green” only makes sense next to the request it corrects.

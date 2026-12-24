@@ -236,6 +236,7 @@ The updater checks the file against the SHA-512 digest in the release metadata. 
 - Both OpenRouter connections use the same key. Removing it affects both. TrustedRouter, Vercel AI Gateway, DeepSeek, Google and OpenAI each have their own key.
 - Opensky also stores how far you got in setup, your shortcut, where its icon appears and whether voice is on.
 - Opensky stores custom instructions and connection preferences in plain text in Electron’s user data directory. Keep secrets out of custom instructions.
+- When **Remember conversation** is enabled, Opensky stores recent plain-text user and assistant turns (no screenshots, audio, or keys) in `conversation-history.json` in Electron’s user data directory using atomic owner-only (`0o600`) writes. Turning the setting off or clearing history deletes the file.
 - To save settings, Opensky creates a temporary file named `preferences.json.<random ID>` in that directory with the same key encryption and owner-only file mode. It replaces `preferences.json` only after closing the new file. A failed save removes the temporary file. An abrupt process exit can leave a temporary copy behind.
 
 ## Linux permissions

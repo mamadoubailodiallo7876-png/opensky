@@ -12,6 +12,7 @@ const options = {
   shareControls: flag,
   oneWindow: flag,
   automaticUpdates: flag,
+  persistHistory: flag,
   reviewMode: (value) => ["matters", "all", "never"].includes(value),
   speed: (value) => ["", "priority", "ultrafast"].includes(value),
   pointerMode: (value) => value === pointerMode(value),
